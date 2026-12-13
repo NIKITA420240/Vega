@@ -1,4 +1,4 @@
-"""Downside reset rules and OOT reporting shared by the five Mac notebook copies."""
+"""Downside reset rules and archived article results used by the report notebook."""
 from pathlib import Path
 import hashlib
 import json
@@ -94,52 +94,7 @@ def model_signature(folder):
     return h.hexdigest()
 
 
-def export_result(name, plan, frame, swaps, gas, model_dir, fit, tau, width, folder=None):
-    """Gross fees are held separately. Gas has already been deducted from principal."""
-    import pandas as pd
-    folder = Path(folder) if folder is not None else RESULTS / name
-    start = plan['starts']
-    if not np.array_equal(frame.Price.to_numpy(), swaps.price.to_numpy()) or len(fit) != len(swaps):
-        raise ValueError('Misaligned simulation output')
-    a = frame.iloc[:, 8:13].to_numpy()
-    f = frame.iloc[:, -5:].to_numpy()
-    if tuple(frame.columns[-5:]) != METHODS or not (np.isfinite(a).all() and np.isfinite(f).all()):
-        raise ValueError('Incomplete LP results')
-    total = a + np.cumsum(f, axis=0)
-    if (a <= 0).any():
-        raise ValueError('Nonpositive LP wealth requires a separate insolvency rule')
-    dd = 1 - total / np.maximum.accumulate(total, axis=0)
-    t = swaps.index
-    elapsed = (t[-1] - t[0]).total_seconds()
-    widths = [x for x in plan['widths'] if x is not None]
-    h = hashlib.sha256(t.to_numpy(dtype='datetime64[s]').tobytes())
-    for arr in (swaps.price, swaps.vol, fit):
-        h.update(np.asarray(arr, dtype='<f8').tobytes())
-    signature = dict(model=model_signature(model_dir), path=h.hexdigest(), tau=int(tau),
-                     width=float(width), capital=float(a[0, 0]), swaps=len(t),
-                     no_fit=int((fit[1:, 2] == 1000).sum()))
-    result = dict(name=name, signature=signature, eta=plan['eta'], minutes=plan['minutes'],
-                  epochs=len(start), resets=len(start)-1, gas=float(gas),
-                  idle_h=plan['idle_seconds']/3600, idle_pct=100*plan['idle_seconds']/elapsed,
-                  mean_eta=float(np.mean(widths)) if widths else None,
-                  **{r:plan['reason'].count(r) for r in ('up','down','timer')})
-    records = []
-    for j,key in enumerate(METHODS):
-        records.append(dict(method=key, fees=float(f[:,j].sum()), principal=float(a[-1,j]),
-                            wealth=float(total[-1,j]), return_pct=float(100*(total[-1,j]/a[0,j]-1)),
-                            max_dd_pct=float(100*dd[:,j].max())))
-    result['metrics'] = records
-    days = pd.DataFrame(total, index=t, columns=METHODS).resample('D').last()
-    result['daily'] = {str(k.date()):row.to_dict() for k,row in days.iterrows()}
-    result['events'] = [dict(swap=int(i), time=str(t[i]), price=float(swaps.price.iloc[i]),
-                             reason=cause, eta=buf)
-                        for i,cause,buf in zip(start, plan['reason'], plan['widths'])]
-    folder.mkdir(exist_ok=True, parents=True)
-    (folder/'summary.json').write_text(json.dumps(result, indent=2, allow_nan=False))
-    return result
-
-
-def collect(include_extra=True, *, refit=False):
+def collect(include_extra=False, *, refit=False):
     import pandas as pd
     policies = {**POLICIES, **EXTRA} if include_extra else POLICIES
     rows, history, signature = [], {}, None
@@ -165,77 +120,3 @@ def collect(include_extra=True, *, refit=False):
             rows.append({**info, **row})
         history[key] = pd.DataFrame.from_dict(data['daily'], orient='index')
     return pd.DataFrame(rows), history, signature
-
-
-def refit_report():
-    """Read the six individual fits. Only the baseline lacks a notebook export."""
-    import pandas as pd
-    import subprocess
-    import sys
-
-    counts, first = {}, {}
-    for key in POLICIES:
-        folder = MODELS if key == 't5' else RESULTS / key
-        train = folder / 'p2_fnl_c3_t5_train.xlsx'
-        if not train.exists() or any(not (folder / f).exists() or
-                                     (folder / f).stat().st_mtime < train.stat().st_mtime
-                                     for f in MODEL_FILES):
-            raise ValueError(f'{key}: обучение ещё не завершено.')
-        sample = pd.read_excel(train, index_col=0)
-        counts[key] = int((sample.iloc[:, 0] > 0).sum())
-        first[key] = sample.iloc[0, -45:].to_numpy()
-    if not all(np.allclose(x, first['t5'], rtol=1e-10, atol=1e-12) for x in first.values()):
-        raise ValueError('Признаки первой эпохи различаются. Проверьте версии обучающих выборок.')
-
-    baseline = RESULTS / 't5' / 'summary.json'
-    if not baseline.exists() or json.loads(baseline.read_text())['signature']['model'] != model_signature(MODELS):
-        # Isolate TensorFlow from the report kernel's native pandas/pyarrow imports.
-        subprocess.run([sys.executable, '-c', 'import adaptive_tau as a; a.run_suite(baseline_only=True)'],
-                       cwd=ROOT, check=True)
-    rows, history, signature = collect(include_extra=False, refit=True)
-    rows['train_epochs'] = rows.name.map(counts)
-    return rows, history, signature
-
-
-def run_suite(include_extra=True, *, baseline_only=False):
-    """Rebuild the OOT tables from the checked base notebook, once per rule.
-
-    Run in the reproduction directory with the original local ML artifacts.
-    No fitting, changes to the base notebook, or use of cached figure outputs.
-    """
-    if Path.cwd().resolve() != ROOT:
-        raise RuntimeError('Start Jupyter in project/reproduction before rebuilding.')
-    cells = json.loads((ROOT/'p2_fnl_case3_t5_fast_mac.ipynb').read_text())['cells']
-    source = [''.join(c['source']) for c in cells[:44]]
-    expected = '1bb0117e813fa6daeebc2aa94db2b19a5eed7e8b4b5e9644bb6d82c9da3de0e9'
-    if hashlib.sha256(json.dumps(source, ensure_ascii=False).encode()).hexdigest() != expected:
-        raise ValueError('Base code changed. Review the inputs and calculation cells before rebuilding.')
-    env = {}
-    def execute(i, code=None):
-        exec(compile(source[i] if code is None else code, f'base-cell-{i}', 'exec'), env)
-    # Keep the exact CSV filters and feature functions. Omit training and plots.
-    for i in (4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 17, 29, 36, 37, 38):
-        s = source[i]
-        if i in (8, 12):
-            s = s.split('fig, ax =')[0]
-        if i == 14:
-            s = s.split('eth_df_ill =')[0]
-        if i == 17:
-            s = s.split('# The same Gaussian')[0]
-        execute(i, s)
-    policies = {**POLICIES, **EXTRA} if include_extra else POLICIES
-    if baseline_only:
-        policies = {'t5': POLICIES['t5']}
-    baseline = env['z_moments_t_oot'].copy()
-    for name, rule in policies.items():
-        plan = schedule(env['df_oot'], env['eth_df'], env['ind_in_oot'], env['tau'], env['av_w'], rule)
-        starts = plan['starts']
-        if name == 't5':
-            np.testing.assert_array_equal(starts, baseline)
-        env['z_moments_t_oot'] = starts
-        env['z_list_oot'] = np.r_[starts, len(env['df_oot'])]
-        for i in (31, 33, 35, 39, 40):
-            execute(i)
-        result = export_result(name, plan, env['noR_oot_df'], env['df_oot'], env['cost_fin'],
-                               MODELS, env['oot_res_fast'], env['tau'], env['av_w'])
-        print(name, result['epochs'], 'epochs')

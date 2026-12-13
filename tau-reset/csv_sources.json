@@ -11,7 +11,7 @@
     "pool": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
     "chain": "Ethereum",
     "fee": 0.0005,
-    "changes": "Выбраны события Swap с 01.04.2023 по 30.09.2024 включительно. Удалён один точный дубль (блок 18721611, logIndex 206). Время переведено в секунды Unix, usdc_amount и eth_amount записаны в десятичной форме как amount0 и amount1. События отсортированы по времени, хешу транзакции и числовому индексу лога для воспроизведения порядка авторов. Семь частей идут от ранних к поздним, строки в каждой части в обратном порядке. Ноутбук объединяет части в обратном порядке и разворачивает выборки."
+    "changes": "В поставку включён срез Swap за сентябрь 2024 года. Время в секундах Unix, usdc_amount и eth_amount записаны в десятичной форме как amount0 и amount1. События упорядочены как в архиве репликации, строки идут в обратном порядке. Проверено точное совпадение 134381 пары цен и объёмов с временными метками после фильтрации сентября отдельно и исходного полного архива с последующим выделением сентября."
   },
   "CEX": {
     "provider": "Binance Public Data",
@@ -26,7 +26,6 @@
   "checks": {
     "tau": 5,
     "bucket_width_USDC": 10,
-    "raw_swaps_in_csv": 2933256,
     "raw_rows_reported_in_original_notebook": 2938968,
     "train": {
       "comparison_file": "p2_fnl_c3_t5_train.xlsx",
@@ -37,7 +36,8 @@
       "fee_match_rtol": 1e-09,
       "fee_match_atol": 1e-06,
       "historical_fee_USDC_from_csv": 57099124.5605541,
-      "historical_fee_USDC_reference": 57099839.58583357
+      "historical_fee_USDC_reference": 57099839.58583357,
+      "scope": "Проверка исторического обучающего архива до выделения сентябрьского среза. Обучающие данные не нужны для стандартного прогона с сохранёнными моделями."
     },
     "OOT_2024_09": {
       "comparison_file": "p2_OOT_ARRAY_ELASTIC_100_final_noRET_FEES_c3t5.xlsx",
@@ -46,75 +46,10 @@
       "historical_fee_USDC": 2089552.1025592543,
       "max_abs_price_error": 1.82e-12,
       "max_abs_fee_error_excluding_opening_observation": 4.55e-13
-    }
+    },
+    "raw_swaps_in_full_source_archive": 2933256
   },
   "files": {
-    "data_1st_05_p1.csv": {
-      "rows": 433508,
-      "columns": [
-        "transaction.timestamp",
-        "amount0",
-        "amount1"
-      ],
-      "start_utc": "2023-04-01 00:00:23",
-      "end_utc": "2023-06-30 23:59:23",
-      "sha256": "cdf64fcd2e599715fecabbb2a3b7e3d30e09d993a1ac7f6bde76f1e9415d8ef1"
-    },
-    "data_1st_05_p2.csv": {
-      "rows": 344933,
-      "columns": [
-        "transaction.timestamp",
-        "amount0",
-        "amount1"
-      ],
-      "start_utc": "2023-07-01 00:00:35",
-      "end_utc": "2023-09-30 23:59:47",
-      "sha256": "91b845abd53193b1537e93e8f50c41c7be611e9ada004b4865ad7a84bdbaf0f3"
-    },
-    "data_1st_05_p3.csv": {
-      "rows": 452195,
-      "columns": [
-        "transaction.timestamp",
-        "amount0",
-        "amount1"
-      ],
-      "start_utc": "2023-10-01 00:00:59",
-      "end_utc": "2023-12-31 23:59:47",
-      "sha256": "31e00630c6ac1c409d8a0a4d35cf6321666caf3b4e7bedcc467dbd4315170dd6"
-    },
-    "data_1st_05_p4.csv": {
-      "rows": 549610,
-      "columns": [
-        "transaction.timestamp",
-        "amount0",
-        "amount1"
-      ],
-      "start_utc": "2024-01-01 00:00:23",
-      "end_utc": "2024-03-31 23:59:35",
-      "sha256": "fd7dd54b89210dd0115e5219a0c3ce4ed17802b3ea58a72775e74b7b10e6bcdf"
-    },
-    "data_1st_05_p5.csv": {
-      "rows": 621390,
-      "columns": [
-        "transaction.timestamp",
-        "amount0",
-        "amount1"
-      ],
-      "start_utc": "2024-04-01 00:00:11",
-      "end_utc": "2024-06-30 23:59:59",
-      "sha256": "e645c85dfaa6d2e285bad771b63b56b420ee0de4283a7f174be24dd179e1b1c6"
-    },
-    "data_1st_05_p6.csv": {
-      "rows": 397226,
-      "columns": [
-        "transaction.timestamp",
-        "amount0",
-        "amount1"
-      ],
-      "start_utc": "2024-07-01 00:00:35",
-      "end_utc": "2024-08-31 23:57:23",
-      "sha256": "4d27e6e052f063c0cb5af2897124056b5167cda85530f313b58d59af577e6c06"
-    },
     "data_1st_05_p7.csv": {
       "rows": 134394,
       "columns": [

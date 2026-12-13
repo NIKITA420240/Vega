@@ -8,5 +8,4 @@ keras==3.16.0
 catboost==1.2.10
 joblib==1.5.2
 matplotlib==3.10.6
-openpyxl==3.1.5
 jupyterlab>=4.4,<5
